@@ -39,7 +39,7 @@ ESP32 小智 (bread-compact-wifi-lcd 128x128) ───────────�
 ```
 CONFIG_ONENET_ENABLED=y            # 总开关（config.json 的 128x128 变体默认开启）
 CONFIG_ONENET_BASE_URL             # https://iot-api.heclouds.com
-CONFIG_ONENET_PRODUCT_ID           # PB8XHZe391
+CONFIG_ONENET_PRODUCT_ID           # 在 menuconfig 中配置（示例：your_onenet_product_id）
 CONFIG_ONENET_DEVICE_NAME          # stm32_env_monitor
 CONFIG_ONENET_USER_ID              # 526797
 CONFIG_ONENET_ACCESS_KEY           # base64 AccessKey

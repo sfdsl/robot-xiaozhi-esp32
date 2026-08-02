@@ -1,179 +1,167 @@
-> **本仓库说明**
->
-> 本仓库为 [78/xiaozhi-esp32](https://github.com/78/xiaozhi-esp32)（小智 AI 语音助手固件）官方项目的副本，用于个人学习与二次开发。以下为官方 README 原文，最新版本请访问官方仓库。
+# 小智 ESP32：离线命令词 + OneNET 环境监测联动
 
----
+基于 [xiaozhi-esp32](https://github.com/78/xiaozhi-esp32) 开源固件二次开发的 ESP32-S3 语音助手。在保留"你好小智"云端 AI 对话的同时，实现**纯本地离线命令词识别**与**本地语音合成播报**，并通过 OneNET 物联网平台与 STM32 环境监测设备双向联动。
 
-# An MCP-based Chatbot
+> ⚠️ **注意**：仓库中 OneNET 产品 ID、AccessKey 等平台凭据均为占位符，使用前请在 `menuconfig` 中填入你自己的真实配置。官方原版说明见 [README_zh.md](README_zh.md) / [README_ja.md](README_ja.md)。
 
-(English | [中文](README_zh.md) | [日本語](README_ja.md))
+## 目录
 
-## Introduction
+- [功能特性](#功能特性)
+- [使用示例](#使用示例)
+- [系统架构](#系统架构)
+- [硬件要求](#硬件要求)
+- [快速开始](#快速开始)
+- [项目结构](#项目结构)
+- [文档](#文档)
+- [常见问题](#常见问题)
+- [技术栈](#技术栈)
+- [许可证](#许可证)
 
-👉 [Human: Give AI a camera vs AI: Instantly finds out the owner hasn't washed hair for three days【bilibili】](https://www.bilibili.com/video/BV1bpjgzKEhd/)
+## 功能特性
 
-👉 [Handcraft your AI girlfriend, beginner's guide【bilibili】](https://www.bilibili.com/video/BV1XnmFYLEJN/)
+- **离线命令词** — 本地 MultiNet 识别"查询环境 / 打开设备 / 关闭设备"，无需联网、无需唤醒
+- **本地语音合成** — esp-tts 中文播报（小乐音色），音色数据打包进 assets 分区
+- **OneNET 联动** — 与 STM32 环境监测设备（温湿度/火焰/震动）双向联动
+- **云端对话共存** — "你好小智"唤醒 + 云端 AI 对话与离线命令并行互不干扰
+- **主动告警** — 高温/火焰/震动异常自动语音告警
+- **128x128 LCD** — ST7789 彩色屏幕，状态显示与表情动画
 
-As a voice interaction entry, the XiaoZhi AI chatbot leverages the AI capabilities of large models like Qwen / DeepSeek, and achieves multi-terminal control via the MCP protocol.
+## 使用示例
 
-<img src="docs/mcp-based-graph.jpg" alt="Control everything via MCP" width="320">
+| 你说 | 设备行为 |
+| --- | --- |
+| "查询环境" | 播报："当前温度 26 度，湿度 60%。未检测到火焰。" |
+| "打开设备" | 播报："好的，已打开风扇"，STM32 继电器闭合 |
+| "关闭设备" | 播报："好的，已关闭风扇"，STM32 继电器断开 |
+| "你好小智，今天天气怎么样？" | 唤醒并进入云端 AI 对话 |
 
-## Recent Updates
+## 系统架构
 
-- The mainline now targets ESP-IDF v6.0 or later, with v6.0.2 as the preferred stable SDK. The previous 157-variant baseline was validated on ESP-IDF v6.0.1; the current matrix contains 171 variants, of which 170 support IDF 6.0.x and the ESP32-S31 variant requires IDF 6.1 or later.
-- MQTT and BluFi cryptographic code has migrated to PSA Crypto. IDF 6 component splits and third-party dependency compatibility have also been addressed.
-- Audio pipeline concurrency, MQTT/UDP packet validation, and release-matrix selection have been hardened.
-- ESP-IDF v5.5 is retained only for documented legacy boards. ESP32-P4 Rev1 and Rev3 are both supported on IDF 6 with ESP-SR 2.4.7; see the [ESP-IDF 6.0 Migration Guide](docs/esp-idf-6-migration.md) for full compatibility and board-validation details.
+```
+麦克风(I2S 16kHz) ─▶ AFE(WakeNet 唤醒词) ─▶ "你好小智" → 云端对话
+                         │ 音频帧
+                         ▼
+              MultiNet 命令词(mn7_cn) ─▶ 命令回调 ─▶ OneNET HTTP
+                         │
+                         ▼
+                esp-tts 本地合成 ─▶ 重采样 ─▶ I2S 输出
+```
 
-### Features Implemented
+核心设计：唤醒词与命令词在**同一 AFE 输出上并行检测**，互不抢占；命令仅在设备空闲状态响应，2 秒防抖；OneNET 请求与 TTS 合成运行在独立 worker 任务，不阻塞主循环。
 
-- Wi-Fi, wired Ethernet, USB RNDIS, and ML307/EC801E or NT26 Cat.1 4G networking; supported boards can switch between Wi-Fi and 4G
-- Offline voice wake-up with [ESP-SR](https://github.com/espressif/esp-sr), including customizable wake words
-- Two communication transports: [WebSocket](docs/websocket.md) and [MQTT + UDP](docs/mqtt-udp.md)
-- Opus audio streaming with conventional streaming ASR + LLM + TTS pipelines and Realtime end-to-end voice models; AEC-capable hardware supports realtime full-duplex interaction
-- Speaker recognition, identifies the current speaker [3D Speaker](https://github.com/modelscope/3D-Speaker)
-- OLED / LCD displays with emoji and rich expression support, plus camera vision input on supported boards
-- Battery display and power management
-- 38 interface languages, with localized voice prompts where available and English fallback
-- ESP32, ESP32-C3, ESP32-C5, ESP32-C6, ESP32-S3, and ESP32-P4 chip platforms
-- Wi-Fi provisioning through hotspot or BluFi
-- Device-side MCP for device control (Speaker, LED, Servo, GPIO, etc.)
-- Cloud-side MCP to extend large model capabilities (smart home control, PC desktop operation, knowledge search, email, etc.)
-- Customizable wake words, fonts, emojis, and chat backgrounds with online web-based editing ([Custom Assets Generator](https://github.com/78/xiaozhi-assets-generator))
+## 硬件要求
 
-## Hardware
+| 组件 | 型号/说明 |
+|------|-----------|
+| 主控 | ESP32-S3（bread-compact-wifi-lcd 128x128 变体） |
+| 显示屏 | ST7789 128x128 LCD |
+| 音频 | I2S 麦克风 + 功放喇叭 |
+| 联动设备 | STM32 环境监测设备（经 OneNET 接入） |
 
-### Breadboard DIY Practice
+## 快速开始
 
-See the Feishu document tutorial:
+### 1. 环境要求
 
-👉 ["XiaoZhi AI Chatbot Encyclopedia"](https://ccnphfhqs21z.feishu.cn/wiki/F5krwD16viZoF0kKkvDcrZNYnhb?from=from_copylink)
+- ESP-IDF v6.0.2（ESP32-S3）
+- Python 3（构建脚本）
+- 硬件：ESP32-S3 面包板开发板 + ST7789 LCD + I2S 麦克风 + 功放喇叭
 
-Breadboard demo:
+### 2. 构建
 
-![Breadboard Demo](docs/v1/wiring2.jpg)
+配置 IDF 环境后执行：
 
-### Supports 138 Board Directories and 171 Release Variants (Partial List)
+```sh
+python scripts/build.py bread-compact-wifi-lcd --name bread-compact-wifi-lcd-128x128
+```
 
-- <a href="https://oshwhub.com/li-chuang-kai-fa-ban/li-chuang-shi-zhan-pai-esp32-s3-kai-fa-ban" target="_blank" title="LiChuang ESP32-S3 Development Board">LiChuang ESP32-S3 Development Board</a>
-- <a href="https://github.com/espressif/esp-box" target="_blank" title="Espressif ESP32-S3-BOX-3">Espressif ESP32-S3-BOX-3</a>
-- <a href="https://docs.m5stack.com/zh_CN/core/CoreS3" target="_blank" title="M5Stack CoreS3">M5Stack CoreS3</a>
-- <a href="https://docs.m5stack.com/en/atom/Atomic%20Echo%20Base" target="_blank" title="AtomS3R + Echo Base">M5Stack AtomS3R + Echo Base</a>
-- <a href="https://gf.bilibili.com/item/detail/1108782064" target="_blank" title="Magic Button 2.4">Magic Button 2.4</a>
-- <a href="https://www.waveshare.net/shop/ESP32-S3-Touch-AMOLED-1.8.htm" target="_blank" title="Waveshare ESP32-S3-Touch-AMOLED-1.8">Waveshare ESP32-S3-Touch-AMOLED-1.8</a>
-- <a href="https://github.com/Xinyuan-LilyGO/T-Circle-S3" target="_blank" title="LILYGO T-Circle-S3">LILYGO T-Circle-S3</a>
-- <a href="https://oshwhub.com/tenclass01/xmini_c3" target="_blank" title="XiaGe Mini C3">XiaGe Mini C3</a>
-- <a href="https://oshwhub.com/movecall/cuican-ai-pendant-lights-up-y" target="_blank" title="Movecall CuiCan ESP32S3">CuiCan AI Pendant</a>
-- <a href="https://github.com/WMnologo/xingzhi-ai" target="_blank" title="WMnologo-Xingzhi-1.54">WMnologo-Xingzhi-1.54TFT</a>
-- <a href="https://www.seeedstudio.com/SenseCAP-Watcher-W1-A-p-5979.html" target="_blank" title="SenseCAP Watcher">SenseCAP Watcher</a>
-- <a href="https://www.bilibili.com/video/BV1BHJtz6E2S/" target="_blank" title="ESP-HI Low Cost Robot Dog">ESP-HI Low Cost Robot Dog</a>
+### 3. 烧录
 
-<div style="display: flex; justify-content: space-between;">
-  <a href="docs/v1/lichuang-s3.jpg" target="_blank" title="LiChuang ESP32-S3 Development Board">
-    <img src="docs/v1/lichuang-s3.jpg" width="240" />
-  </a>
-  <a href="docs/v1/espbox3.jpg" target="_blank" title="Espressif ESP32-S3-BOX3">
-    <img src="docs/v1/espbox3.jpg" width="240" />
-  </a>
-  <a href="docs/v1/m5cores3.jpg" target="_blank" title="M5Stack CoreS3">
-    <img src="docs/v1/m5cores3.jpg" width="240" />
-  </a>
-  <a href="docs/v1/atoms3r.jpg" target="_blank" title="AtomS3R + Echo Base">
-    <img src="docs/v1/atoms3r.jpg" width="240" />
-  </a>
-  <a href="docs/v1/magiclick.jpg" target="_blank" title="Magic Button 2.4">
-    <img src="docs/v1/magiclick.jpg" width="240" />
-  </a>
-  <a href="docs/v1/waveshare.jpg" target="_blank" title="Waveshare ESP32-S3-Touch-AMOLED-1.8">
-    <img src="docs/v1/waveshare.jpg" width="240" />
-  </a>
-  <a href="docs/v1/lilygo-t-circle-s3.jpg" target="_blank" title="LILYGO T-Circle-S3">
-    <img src="docs/v1/lilygo-t-circle-s3.jpg" width="240" />
-  </a>
-  <a href="docs/v1/xmini-c3.jpg" target="_blank" title="XiaGe Mini C3">
-    <img src="docs/v1/xmini-c3.jpg" width="240" />
-  </a>
-  <a href="docs/v1/movecall-cuican-esp32s3.jpg" target="_blank" title="CuiCan">
-    <img src="docs/v1/movecall-cuican-esp32s3.jpg" width="240" />
-  </a>
-  <a href="docs/v1/wmnologo_xingzhi_1.54.jpg" target="_blank" title="WMnologo-Xingzhi-1.54">
-    <img src="docs/v1/wmnologo_xingzhi_1.54.jpg" width="240" />
-  </a>
-  <a href="docs/v1/sensecap_watcher.jpg" target="_blank" title="SenseCAP Watcher">
-    <img src="docs/v1/sensecap_watcher.jpg" width="240" />
-  </a>
-  <a href="docs/v1/esp-hi.jpg" target="_blank" title="ESP-HI Low Cost Robot Dog">
-    <img src="docs/v1/esp-hi.jpg" width="240" />
-  </a>
-</div>
+> ⚠️ 分段烧录，切勿使用 merged 全量镜像——会擦除 NVS 丢失 WiFi 配置。
 
-## Software
+```sh
+python -m esptool --chip esp32s3 -p COM5 -b 460800 --before default-reset --after hard-reset write-flash \
+  --flash-mode dio --flash-size 16MB --flash-freq 80m \
+  0x0 build\bootloader\bootloader.bin \
+  0x8000 build\partition_table\partition-table.bin \
+  0xd000 build\ota_data_initial.bin \
+  0x20000 build\xiaozhi.bin \
+  0x800000 build\generated_assets.bin
+```
 
-### Firmware Flashing
+### 4. 配置
 
-For beginners, it is recommended to use the firmware that can be flashed without setting up a development environment.
+首次使用需在 `menuconfig` 中配置：
 
-The firmware connects to the official [xiaozhi.me](https://xiaozhi.me) server by default. Personal users can register an account to use the Qwen real-time model for free.
+| 配置项 | 说明 |
+| --- | --- |
+| `CONFIG_USE_OFFLINE_COMMANDS` | 离线命令词总开关 |
+| `CONFIG_OFFLINE_COMMANDS` | 命令词表（拼音、文本、action） |
+| `CONFIG_OFFLINE_COMMAND_THRESHOLD` | 检测阈值（0.01-0.99） |
+| `CONFIG_ONENET_ENABLED` | OneNET STM32 联动总开关 |
+| `CONFIG_ONENET_PRODUCT_ID` | OneNET 产品 ID（需替换） |
+| `CONFIG_ONENET_ACCESS_KEY` | OneNET AccessKey（需替换，勿公开） |
 
-👉 [Beginner's Firmware Flashing Guide](https://ccnphfhqs21z.feishu.cn/wiki/Zpz4wXBtdimBrLk25WdcXzxcnNS)
+## 项目结构
 
-### Development Environment
+```
+main/
+├── application.cc            # 状态机、命令分发、TTS 入口
+├── audio/
+│   ├── engines/              # AFE 音频引擎（唤醒词 + 命令词并行）
+│   ├── wake_words/           # 命令词检测器（防抖/回调）
+│   ├── tts_player.cc         # 本地 TTS 合成播放
+│   └── audio_service.cc      # 播放队列、重采样
+├── boards/
+│   ├── common/onenet_device.h  # OneNET 签名鉴权/物模型
+│   └── bread-compact-wifi-lcd/ # 板卡适配 + 离线命令处理器
+└── Kconfig.projbuild         # 离线命令词 / OneNET 配置
+scripts/
+└── build_default_assets.py   # 模型 + 音色 + 命令表打包
+docs/                         # 全套中文文档
+```
 
-- Cursor or VSCode
-- Install the ESP-IDF plugin. [ESP-IDF v6.0.2](https://github.com/espressif/esp-idf/releases/tag/v6.0.2) is preferred; use a stable v6.0 or later release. ESP-IDF v5.5.2 is retained only for legacy board compatibility
-- Linux is better than Windows for faster compilation and fewer driver issues
-- This project uses Google C++ code style, please ensure compliance when submitting code
+## 文档
 
-### Developer Documentation
+| 序号 | 文档 | 说明 |
+| --- | --- | --- |
+| 01 | [项目说明文档](docs/01-项目说明文档.md) | 背景、功能、技术架构总览（入门先看） |
+| 02 | [项目技术报告](docs/02-项目技术报告.md) | 方案、实现、测试与经验总结 |
+| 03 | [硬件接线图与引脚分配](docs/03-硬件接线图与引脚分配.md) | 接线图、引脚表、安全注意 |
+| 04 | [OneNET 重新接入指南](docs/04-OneNET重新接入指南.md) | 平台创建产品到接入完整步骤 |
+| 05 | [离线命令词功能文档](docs/05-离线命令词功能文档.md) | 命令词实现细节与扩展指南 |
+| 06 | [核心代码片段](docs/06-核心代码片段.md) | 关键代码与逐段讲解 |
+| 07 | [嵌入式软件工程师面经](docs/07-嵌入式软件工程师面经.md) | 求职面试高频题与项目深挖 |
+| 08 | [OneNET × STM32 桥接](docs/onenet-stm32-bridge.md) | 桥接细节与故障排查 |
 
-- [ESP-IDF 6.0 Migration Guide](docs/esp-idf-6-migration.md) - SDK compatibility, component changes, legacy hardware support, and board validation status
-- [Custom Board Guide](docs/custom-board.md) - Learn how to create custom boards for XiaoZhi AI
-- [MCP Protocol IoT Control Usage](docs/mcp-usage.md) - Learn how to control IoT devices via MCP protocol
-- [MCP Protocol Interaction Flow](docs/mcp-protocol.md) - Device-side MCP protocol implementation
-- [MQTT + UDP Hybrid Communication Protocol Document](docs/mqtt-udp.md)
-- [A detailed WebSocket communication protocol document](docs/websocket.md)
+## 常见问题
 
-## Large Model Configuration
+**Q1: 离线命令词不识别？**
+检查 `CONFIG_USE_OFFLINE_COMMANDS=y` 且 MultiNet 模型已打包进 assets 分区（`CONFIG_SR_MN_CN_MULTINET7_QUANT=y`），必要时调低 `CONFIG_OFFLINE_COMMAND_THRESHOLD` 阈值。
 
-If you already have a XiaoZhi AI chatbot device and have connected to the official server, you can log in to the [xiaozhi.me](https://xiaozhi.me) console for configuration.
+**Q2: OneNET 联动报鉴权失败？**
+确认 `CONFIG_ONENET_ACCESS_KEY`、`CONFIG_ONENET_PRODUCT_ID` 已填入正确值；OneNET Token 带过期时间，若设备系统时钟未同步（无 SNTP/OTA）会导致 Token 被判定过期，桥接会自动走 NTP 同步。
 
-👉 [Backend Operation Video Tutorial (Old Interface)](https://www.bilibili.com/video/BV1jUCUY2EKM/)
+**Q3: 烧录后 WiFi 配置丢失？**
+使用了 merged 全量镜像会擦除 NVS 分区，请按上文分段烧录。
 
-## Related Open Source Projects
+**Q4: 语音告警不响？**
+确认 TTS 音色数据（约 2.94MB）+ 语音模型已写入 assets 分区（分区 8MB，占约 6.52MB），并检查喇叭功放接线。
 
-For server deployment on personal computers, refer to the following open-source projects:
+**Q5: 修改命令词后不生效？**
+命令词表在 `CONFIG_OFFLINE_COMMANDS` 中配置，修改后需重新执行 `scripts/build_default_assets.py` 打包并重新烧录。
 
-- [xinnan-tech/xiaozhi-esp32-server](https://github.com/xinnan-tech/xiaozhi-esp32-server) Python server
-- [joey-zhou/xiaozhi-esp32-server-java](https://github.com/joey-zhou/xiaozhi-esp32-server-java) Java server
-- [AnimeAIChat/xiaozhi-server-go](https://github.com/AnimeAIChat/xiaozhi-server-go) Golang server
-- [hackers365/xiaozhi-esp32-server-golang](https://github.com/hackers365/xiaozhi-esp32-server-golang) Golang server
+## 技术栈
 
-Other client projects using the XiaoZhi communication protocol:
+| 层级 | 技术 |
+|------|------|
+| 主控 | ESP32-S3 |
+| 固件框架 | ESP-IDF v6.0.2（基于 xiaozhi-esp32 二次开发） |
+| 语音识别 | ESP-SR（WakeNet 唤醒 + MultiNet 离线命令词） |
+| 语音合成 | esp-tts 本地中文合成 |
+| 云平台 | OneNET（MQTT/HTTP 物模型） |
+| 联动设备 | STM32 环境监测设备 |
+| 显示 | ST7789 128x128 LCD |
 
-- [huangjunsen0406/py-xiaozhi](https://github.com/huangjunsen0406/py-xiaozhi) Python client
-- [TOM88812/xiaozhi-android-client](https://github.com/TOM88812/xiaozhi-android-client) Android client
-- [100askTeam/xiaozhi-linux](http://github.com/100askTeam/xiaozhi-linux) Linux client by 100ask
-- [78/xiaozhi-sf32](https://github.com/78/xiaozhi-sf32) Bluetooth chip firmware by Sichuan
-- [QuecPython/solution-xiaozhiAI](https://github.com/QuecPython/solution-xiaozhiAI) QuecPython firmware by Quectel
+## 许可证
 
-Custom Assets Tools:
-
-- [78/xiaozhi-assets-generator](https://github.com/78/xiaozhi-assets-generator) Custom Assets Generator (Wake words, fonts, emojis, backgrounds)
-
-## About the Project
-
-This is an open-source ESP32 project, released under the MIT license, allowing anyone to use it for free, including for commercial purposes.
-
-We hope this project helps everyone understand AI hardware development and apply rapidly evolving large language models to real hardware devices.
-
-If you have any ideas or suggestions, please feel free to raise Issues or join our [Discord](https://discord.gg/C759fGMBcZ) or QQ group: 1095994019
-
-## Star History
-
-<a href="https://star-history.com/#78/xiaozhi-esp32&Date">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=78/xiaozhi-esp32&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=78/xiaozhi-esp32&type=Date" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=78/xiaozhi-esp32&type=Date" />
- </picture>
-</a>
+本项目基于 [xiaozhi-esp32](https://github.com/78/xiaozhi-esp32) 开源固件二次开发，遵循 **MIT License**（详见 [LICENSE](LICENSE)）。

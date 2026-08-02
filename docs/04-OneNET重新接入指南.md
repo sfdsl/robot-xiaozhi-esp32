@@ -7,10 +7,10 @@
 
 | 配置项 | 当前值 | 说明 |
 | --- | --- | --- |
-| `CONFIG_ONENET_PRODUCT_ID` | `PB8XHZe391` | 平台产品 ID |
+| `CONFIG_ONENET_PRODUCT_ID` | `your_onenet_product_id` | 平台产品 ID（占位符，需替换） |
 | `CONFIG_ONENET_DEVICE_NAME` | `stm32_env_monitor` | 平台设备名 |
 | `CONFIG_ONENET_USER_ID` | `526797` | 平台用户 ID |
-| `CONFIG_ONENET_ACCESS_KEY` | `l28fgem3qY2F/...=` | 产品 AccessKey(base64) |
+| `CONFIG_ONENET_ACCESS_KEY` | （空） | 产品 AccessKey(base64)，menuconfig 中填写 |
 | `CONFIG_ONENET_BASE_URL` | `https://iot-api.heclouds.com` | 接口域名,无需改 |
 | `CONFIG_ONENET_NTP_SERVER` | `ntp.aliyun.com` | 时钟同步,无需改 |
 

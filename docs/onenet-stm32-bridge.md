@@ -22,10 +22,10 @@ ESP32 小智 (bread-compact-wifi-lcd 128x128) ───────────�
 
 | 项目 | 值 |
 | --- | --- |
-| 产品 ID | `PB8XHZe391` |
+| 产品 ID | `your_onenet_product_id`（menuconfig 中配置） |
 | 设备名 | `stm32_env_monitor` |
 | 用户 ID | `526797` |
-| AccessKey | `l28fgem3qY2F/9/7uyNVr9PHEeEvI83DLSGNrx8bRyM=`（base64） |
+| AccessKey | 在 menuconfig 的 `ONENET_ACCESS_KEY` 中配置（base64，勿提交到仓库） |
 | 签名版本 | product-sha1-2018（HMAC-SHA1 over `et\nmethod\nres\nversion`，base64 + URL 编码） |
 | 接口域名 | `https://iot-api.heclouds.com` |
 

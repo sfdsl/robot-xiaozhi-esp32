@@ -1088,7 +1088,7 @@ menu "Camera Configuration"
 
         config ONENET_PRODUCT_ID
             string "OneNET product ID"
-            default "PB8XHZe391"
+            default "your_onenet_product_id"
             depends on ONENET_ENABLED
 
         config ONENET_DEVICE_NAME
@@ -1103,7 +1103,7 @@ menu "Camera Configuration"
 
         config ONENET_ACCESS_KEY
             string "OneNET product AccessKey (base64)"
-            default "l28fgem3qY2F/9/7uyNVr9PHEeEvI83DLSGNrx8bRyM="
+            default ""
             depends on ONENET_ENABLED
             help
                 Product AccessKey of the OneNET product. This is a secret:

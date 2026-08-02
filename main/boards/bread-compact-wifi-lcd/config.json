@@ -1,0 +1,52 @@
+{
+    "type": "bread-compact-wifi-lcd",
+    "target": "esp32s3",
+    "builds": [
+        {
+            "name": "bread-compact-wifi-lcd",
+            "sdkconfig_append": [
+                "CONFIG_LCD_ST7789_240X320=y"
+            ]
+        },
+        {
+            "name": "bread-compact-wifi-lcd-128x128",
+            "sdkconfig_append": [
+                "CONFIG_LCD_ST7789_128X128=y",
+                "CONFIG_ONENET_ENABLED=y",
+                "CONFIG_USE_OFFLINE_COMMANDS=y",
+                "CONFIG_OFFLINE_COMMANDS=\"cha xun huan jing,查询环境,query_env;da kai she bei,打开设备,device_on;guan bi she bei,关闭设备,device_off\"",
+                "CONFIG_SR_MN_CN_MULTINET7_QUANT=y"
+            ]
+        },
+        {
+            "name": "bread-compact-wifi-lcd-240x240",
+            "sdkconfig_append": [
+                "CONFIG_LCD_ST7789_240X240=y"
+            ]
+        },
+        {
+            "name": "bread-compact-wifi-lcd-240x135",
+            "sdkconfig_append": [
+                "CONFIG_LCD_ST7789_240X135=y"
+            ]
+        },
+        {
+            "name": "bread-compact-wifi-lcd-ili9341",
+            "sdkconfig_append": [
+                "CONFIG_LCD_ILI9341_240X320=y"
+            ]
+        },
+        {
+            "name": "bread-compact-wifi-lcd-st7796",
+            "sdkconfig_append": [
+                "CONFIG_LCD_ST7796_320X480=y"
+            ]
+        },
+        {
+            "name": "bread-compact-wifi-lcd-gc9a01",
+            "sdkconfig_append": [
+                "CONFIG_LCD_GC9A01_240X240=y"
+            ]
+        }
+    ]
+}

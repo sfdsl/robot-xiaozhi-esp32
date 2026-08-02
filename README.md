@@ -1,3 +1,9 @@
+> **本仓库说明**
+>
+> 本仓库为 [78/xiaozhi-esp32](https://github.com/78/xiaozhi-esp32)（小智 AI 语音助手固件）官方项目的副本，用于个人学习与二次开发。以下为官方 README 原文，最新版本请访问官方仓库。
+
+---
+
 # An MCP-based Chatbot
 
 (English | [中文](README_zh.md) | [日本語](README_ja.md))

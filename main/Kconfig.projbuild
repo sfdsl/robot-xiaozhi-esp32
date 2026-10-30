@@ -133,6 +133,9 @@ choice BOARD_TYPE
     config BOARD_TYPE_ATK_DNESP32S3
         bool "Alientek ATK-DNESP32S3 Development Board (正点原子)"
         depends on IDF_TARGET_ESP32S3
+    config BOARD_TYPE_MY_CUSTOM_BOARD
+        bool "My Custom Board (我的自定义板)"
+        depends on IDF_TARGET_ESP32S3
     config BOARD_TYPE_ATK_DNESP32S3_BOX
         bool "Alientek ATK-DNESP32S3-BOX (正点原子)"
         depends on IDF_TARGET_ESP32S3
@@ -685,7 +688,7 @@ choice ESP32_S3_LCD_EV_BOARD_VERSION
 endchoice
 
 choice DISPLAY_OLED_TYPE
-    depends on BOARD_TYPE_BREAD_COMPACT_WIFI || BOARD_TYPE_BREAD_COMPACT_ML307 || BOARD_TYPE_BREAD_COMPACT_NT26 || BOARD_TYPE_BREAD_COMPACT_ESP32 || BOARD_TYPE_HU_087
+    depends on BOARD_TYPE_BREAD_COMPACT_WIFI || BOARD_TYPE_MY_CUSTOM_BOARD || BOARD_TYPE_BREAD_COMPACT_ML307 || BOARD_TYPE_BREAD_COMPACT_NT26 || BOARD_TYPE_BREAD_COMPACT_ESP32 || BOARD_TYPE_HU_087
     prompt "OLED Type"
     default OLED_SSD1306_128X32
     help
@@ -887,6 +890,66 @@ menu "Offline Command Words"
         help
             MultiNet detection threshold, range 1-99, the smaller the more
             sensitive, default 20.
+endmenu
+
+menu "Robot Car Link"
+    config ROBOT_LINK_USE_MQTT
+        bool "Use MQTT instead of UART to reach the RK3588 robot"
+        default n
+        help
+            When enabled, ESP32S3 sends car commands to the RK3588 through
+            MQTT (robot/<car>/task). When disabled, UART2 NDJSON is used.
+            Requires a reachable MQTT broker and valid credentials.
+
+    config ROBOT_MQTT_BROKER
+        string "MQTT broker host"
+        depends on ROBOT_LINK_USE_MQTT
+        default "42.192.211.136"
+        help
+            Broker hostname or IP address. The current test environment uses
+            plaintext port 1883; production should use TLS.
+
+    config ROBOT_MQTT_PORT
+        int "MQTT broker port"
+        depends on ROBOT_LINK_USE_MQTT
+        default 1883
+        range 1 65535
+
+    config ROBOT_MQTT_USERNAME
+        string "MQTT username"
+        depends on ROBOT_LINK_USE_MQTT
+        default "robot_esp32s3"
+
+    config ROBOT_MQTT_PASSWORD
+        string "MQTT password"
+        depends on ROBOT_LINK_USE_MQTT
+        default ""
+        help
+            Leave empty in the repository and fill it in menuconfig locally.
+            Do not commit real credentials.
+
+    config ROBOT_MQTT_CLIENT_ID
+        string "MQTT client ID"
+        depends on ROBOT_LINK_USE_MQTT
+        default "esp32s3-car01"
+        help
+            Must be globally unique. If several ESP32 boards are used, give
+            each one a different client ID.
+
+    config ROBOT_MQTT_DEVICE_ID
+        string "MQTT device ID (dev field)"
+        depends on ROBOT_LINK_USE_MQTT
+        default "esp32s3-car01"
+        help
+            Stable sender identifier placed in the `dev` field. The bridge
+            uses it together with `seq` for ordering protection.
+
+    config ROBOT_MQTT_TOPIC_PREFIX
+        string "MQTT topic prefix"
+        depends on ROBOT_LINK_USE_MQTT
+        default "robot/car01"
+        help
+            Topics are <prefix>/task, <prefix>/result and <prefix>/presence.
 endmenu
 
 config CUSTOM_WAKE_WORD

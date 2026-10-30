@@ -73,6 +73,7 @@ bool AfeAudioEngine::Initialize(AudioCodec* codec, int frame_duration_ms, srmode
         }
     }
 
+#if CONFIG_USE_CUSTOM_WAKE_WORD
     if (multinet_model_name != nullptr) {
         wake_detector_ = WakeDetector::kMultiNet;
         custom_wake_word_ = std::make_unique<CustomWakeWord>();
@@ -90,7 +91,9 @@ bool AfeAudioEngine::Initialize(AudioCodec* codec, int frame_duration_ms, srmode
             wake_detector_ = WakeDetector::kNone;
             return false;
         }
-    } else if (wakenet_model_name != nullptr) {
+    } else
+#endif
+    if (wakenet_model_name != nullptr) {
         wake_detector_ = WakeDetector::kWakeNet;
         auto words = esp_srmodel_get_wake_words(models_, wakenet_model_name);
         if (words != nullptr) {

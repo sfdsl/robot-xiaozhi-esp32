@@ -59,13 +59,13 @@ ESP32-S3 GND         ─── RK3588 GND
 |---|---|---|---|
 | `my-custom-board` | UART | 是 | SSD1306 128x32 |
 | `my-custom-board-mqtt` | MQTT | 是 | SSD1306 128x32 |
-| `my-custom-board-128x64` | UART | 否 | SSD1306 128x64 |
+| `my-custom-board-128x64` | MQTT | 是 | SSD1306 128x64 |
 
-编译前先加载 ESP-IDF v5.5.4：
+编译前先加载 ESP-IDF **v6.0.1**：
 
 ```sh
 unset IDF_PATH IDF_PYTHON_ENV_PATH
-source /home/vi3/.espressif/v5.5.4/esp-idf/export.sh
+source /home/vi3/.espressif/v6.0.1/esp-idf/export.sh
 cd /home/vi3/AICode/robot-xiaozhi-esp32
 ```
 
@@ -111,7 +111,7 @@ python3 "$IDF_PATH/tools/idf.py" build
 python3 scripts/build.py my-custom-board --name my-custom-board-128x64
 ```
 
-这个变体没有启用离线命令和 MQTT。
+`my-custom-board-128x64` 同样启用了离线命令和 MQTT，只是把 OLED 换成 128x64。当前构建目录使用的就是这个变体。
 
 ---
 
@@ -315,6 +315,23 @@ idf.py fullclean
 python3 "$IDF_PATH/tools/idf.py" build
 python3 "$IDF_PATH/tools/idf.py" -p /dev/ttyACM0 flash monitor
 ```
+
+**Q7：编译一直卡在 `prepare_components` / 下载组件？**
+
+`managed_components/` 和 `dependencies.lock` 被 git 忽略，缺失时 IDF 会联网访问 `components.espressif.com`；网络不通就会长时间停在 `SYN-SENT`。
+
+本机已有同依赖的 v6.0.1 组件缓存，可直接复制：
+
+```sh
+cd /home/vi3/AICode/robot-xiaozhi-esp32
+cp -a ../robot-xiaozhi-esp32-sensor/managed_components .
+cp -a ../robot-xiaozhi-esp32-sensor/dependencies.lock .
+idf.py fullclean
+idf.py set-target esp32s3
+idf.py build
+```
+
+复制后再构建就不会再访问组件仓库；如果换回 v5.5.4，需要重新用 v5.5.4 解析组件，不能混用 v6.0.1 的锁文件。
 
 ---
 

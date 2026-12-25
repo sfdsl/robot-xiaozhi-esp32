@@ -150,11 +150,11 @@ ESP32-S3 GND         ─── RK3588 GND
 
 ### 1. 环境
 
-项目当前使用 **ESP-IDF v5.5.4**：
+项目当前使用 **ESP-IDF v6.0.1**：
 
 ```sh
 unset IDF_PATH IDF_PYTHON_ENV_PATH
-source /home/vi3/.espressif/v5.5.4/esp-idf/export.sh
+source /home/vi3/.espressif/v6.0.1/esp-idf/export.sh
 cd /home/vi3/AICode/robot-xiaozhi-esp32
 ```
 
@@ -352,7 +352,7 @@ python3 "$IDF_PATH/tools/idf.py" -p /dev/ttyACM0 flash monitor
 | 层级 | 技术 |
 | --- | --- |
 | 主控 | ESP32-S3（16MB Flash + PSRAM） |
-| 固件框架 | ESP-IDF v5.5.4 |
+| 固件框架 | ESP-IDF v6.0.1 |
 | 语音识别 | ESP-SR：WakeNet 唤醒 + MultiNet 离线命令词 |
 | 云端对话 | xiaozhi-esp32 协议 |
 | 设备控制 | UART2 NDJSON / MQTT |
